@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>TPM Bakım Modülü V8 • Bulut</title>
+<style>
+:root{font-family:Inter,"Segoe UI",Arial,sans-serif;color:#172536;background:#f2f5f9;line-height:1.45}
+*{box-sizing:border-box}body{margin:0}button,input,select,textarea{font:inherit}button{cursor:pointer}button:disabled{opacity:.5;cursor:wait}
+button,.btn{border:0;border-radius:9px;padding:10px 14px;background:#075e97;color:white;font-weight:650}
+button.secondary{background:#e7edf4;color:#233a56}button.danger{background:#a52538}
+main{margin:auto;max-width:1400px;padding:24px}.card{background:white;border:1px solid #dbe3ef;border-radius:13px;box-shadow:0 2px 10px #152c4510;padding:20px;margin-bottom:14px}
+header{background:#13253d;color:white;padding:15px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header strong{font-size:21px}header small{color:#bdd0e2}header button{background:#284a67}h1,h2,h3{margin:0 0 12px}h1{font-size:24px}h2{font-size:19px}h3{font-size:16px}
+label{font-size:13px;font-weight:650;display:grid;gap:5px;color:#3b4b5e}input,select,textarea{background:white;width:100%;padding:10px;border:1px solid #c7d5e5;border-radius:8px;min-width:0;color:#172536}textarea{min-height:84px;resize:vertical}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:13px}.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tabs{display:flex;flex-wrap:wrap;gap:7px;margin:13px 0 17px}.tabs button{background:#e5ecf5;color:#254158}.tabs button.on{background:#075e97;color:white}
+.hidden{display:none!important}.muted{color:#63748a}.small{font-size:12px}.pill{display:inline-block;border-radius:99px;padding:3px 8px;background:#e4ebf5;color:#31526f;font-size:12px}.pill.open{background:#fff0da;color:#92530e}.pill.closed{background:#dff7e8;color:#14633a}
+.notice{border:1px solid #b7cde1;border-radius:9px;padding:11px;background:#edf6fd;margin-bottom:12px}.error{border-color:#f2b7b7;background:#fff0f0;color:#a21822}.ok{border-color:#b8dfc0;background:#effbf0;color:#196233}
+.statgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:16px}.stat{padding:18px;border-radius:12px;background:white;border:1px solid #dbe3ef}.stat b{font-size:27px;display:block}
+.records{display:grid;gap:9px}.record{background:white;border:1px solid #dce5f0;border-radius:10px;padding:13px}.record-top{display:flex;align-items:start;justify-content:space-between;gap:12px}.record h3{margin:0}.record p{margin:5px 0;color:#43546b;white-space:pre-wrap;overflow-wrap:anywhere}.record .meta{font-size:12px;color:#66798c;margin:6px 0}.record .actions{padding-top:6px}.record button{font-size:12px;padding:7px 11px}
+#authCard{max-width:560px;margin:35px auto}.credit{font-size:11px;color:#708096;margin:12px 0;text-align:center}
+#globalStatus{min-height:0}.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:800px){main{padding:12px}header{padding:12px}.two{grid-template-columns:1fr}.card{padding:14px}}
+</style></head>
+<body><header><div><strong>TPM Bakım Modülü <span style="color:#81d2fa">V8</span></strong><br><small>2tpmveridepo • Bulut kayıt sistemi</small></div><div class="actions"><span id="identity" class="small"></span><button id="logout" class="hidden secondary">Çıkış</button></div></header>
+<main><div id="globalStatus" aria-live="polite"></div>
+<section id="authCard" class="card">
+<h1>Kullanıcı girişi</h1><p class="muted">Supabase hesabınızdan bağımsız olarak, TPM sistemine kendi e-posta adresiniz ve kişisel şifrenizle giriş yapın. İlk yönetici: <b>tpmveridepo@gmail.com</b></p>
+<form id="loginForm"><div class="fields"><label>E-posta<input id="email" type="email" autocomplete="username" required placeholder="ornek@firma.com"></label><label>Kişisel şifre<input id="password" type="password" autocomplete="current-password" minlength="8" required></label></div>
+<div class="actions"><button type="submit">Giriş Yap</button><button id="signup" type="button" class="secondary">İlk Kayıt / Hesap Oluştur</button></div></form>
+<p class="muted small" style="margin-top:15px">İlk hesap oluşturulduğunda e-posta doğrulaması gerekebilir. Diğer personeller yönetici tarafından etkinleştirilene kadar sisteme erişemez. Supabase paneline giriş için kullandığınız şifre otomatik olarak bu uygulamaya aktarılmaz.</p>
+</section>
+<section id="app" class="hidden">
+<div class="notice" id="welcome"></div>
+<div id="stats" class="statgrid"></div>
+<nav id="nav" class="tabs" aria-label="Modüller"></nav>
+<section id="view-dashboard" class="module"><div class="two">
+<div class="card"><h2>Açık Arızalar ve Müdahale</h2><div id="dashboardFaults" class="records"></div></div>
+<div class="card"><h2>Son iş / İSG / kalite bildirimleri</h2><div id="dashboardRequests" class="records"></div></div>
+</div></section>
+<section id="view-faults" class="module hidden">
+<div class="card"><h2>Arıza bildirimi</h2><form id="faultForm">
+<div class="fields"><label>Makine adı *<input name="machine_name" required></label><label>Makine kodu<input name="machine_code"></label><label>Bölüm<input name="department"></label><label>Operatör<input name="operator_name"></label><label>Arıza türü<select name="fault_type"><option>Mekanik</option><option>Elektrik</option><option>Otomasyon</option><option>Diğer</option></select></label></div>
+<label>Açıklama<textarea name="description" required></textarea></label><div class="actions" style="margin-top:12px"><button type="submit">Arızayı Kaydet</button></div></form></div>
+<div class="card"><div class="actions" style="justify-content:space-between"><h2>Arıza Kayıtları</h2><select style="max-width:190px" id="faultFilter"><option value="all">Tüm kayıtlar</option><option value="Açık">Açık</option><option value="Müdahalede">Müdahalede</option><option value="Kapalı">Kapalı</option></select></div><div id="faultList" class="records"></div></div>
+</section>
+<section id="view-requests" class="module hidden"><div class="card"><h2>Yeni bildirim</h2><form id="requestForm">
+<div class="fields"><label>Bildirim türü<select name="category"><option>İş Talebi</option><option>İSG</option><option>Kalite</option><option>Öneri</option></select></label><label>Başlık *<input name="title" required></label><label>Bölüm<input name="department"></label><label>Ürün kodu (kalite için)<input name="product_code"></label></div><label>Açıklama<textarea name="description" required></textarea></label><div class="actions" style="margin-top:12px"><button type="submit">Bildirimi Kaydet</button></div></form></div>
+<div class="card"><h2>Bildirimler</h2><div id="requestList" class="records"></div></div></section>
+<section id="view-gantt" class="module hidden"><div class="card"><h2>Personel Gantt ve performans</h2>
+<p class="muted small">Çalışma süresi, kişinin START/STOP kayıtlarından hesaplanır. Açık süre için tamamlanmış saat gösterilmez.</p>
+<div class="fields"><label>Bakım personeli<select id="personFilter"></select></label></div><div id="ganttList" class="records"></div></div></section>
+<section id="view-users" class="module hidden"><div class="card"><h2>Personel Yönetimi</h2>
+<p class="muted small">Personeller önce “İlk Kayıt / Hesap Oluştur” ile kendi e-postalarıyla kayıt açar. Yönetici burada isim, bölüm, rol ve aktiflik tanımlar.</p>
+<div id="userList" class="records"></div></div></section>
+<section id="view-files" class="module hidden"><div class="card"><h2>Fotoğraf ve belgeler</h2>
+<form id="uploadForm"><div class="fields"><label>Dosya (JPEG, PNG, WebP, PDF; en fazla 15 MB)<input id="uploadFile" type="file" required accept="image/jpeg,image/png,image/webp,application/pdf"></label></div><button type="submit">Dosyayı Özel Depoya Yükle</button></form>
+<div id="fileList" class="records" style="margin-top:15px"></div></div></section>
+<div class="credit">Tasarım: Hakan Ayan • Supabase projesi: 2tpmveridepo • V7 sisteminden bağımsız</div>
+</section></main>
+<script>
+'use strict';
+const BASE='https://zqqhnuxjwikkyslxvqvh.supabase.co';
+const KEY='sb_publishable_Pi1-Ef2CrOy2E7YFZ-3B2g_XA4IUWAX';
+const OWNER='tpmveridepo@gmail.com';
+const $=id=>document.getElementById(id);
+let session=null,profile=null,allFaults=[],allRequests=[],allUsers=[],allTime=[],activeTab='dashboard';
+const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const formatDate=v=>v?new Date(v).toLocaleString('tr-TR'):'—';
+function message(msg,error=false){$('globalStatus').innerHTML=msg?'<div class="notice '+(error?'error':'ok')+'">'+E(msg)+'</div>':''; if(msg)window.scrollTo({top:0,behavior:'smooth'});}
+function admin(){return profile?.role==='Yönetici';}
+function manager(){return ['Yönetici','Üst Yönetim','Bakım Yönetici'].includes(profile?.role);}
+function maintenance(){return manager()||profile?.role==='Bakımcı'||/bakım|bakim|mekanik|elektrik/i.test(profile?.department||'');}
+async function api(path,{method='GET',body,auth=true,extraHeaders={}}={}){
+ const headers={'apikey':KEY,'Content-Type':'application/json',...extraHeaders};
+ if(auth){if(!session?.access_token)throw Error('Oturum bulunamadı.');headers.Authorization='Bearer '+session.access_token;}
+ let res=await fetch(BASE+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body)});
+ if(res.status===401&&auth&&session?.refresh_token){await refreshSession();headers.Authorization='Bearer '+session.access_token;res=await fetch(BASE+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body)});}
+ if(!res.ok){let detail='';try{const j=await res.json();detail=j.msg||j.error_description||j.message||j.error||j.code||'';}catch{}throw Error(detail||'Sunucu hatası: '+res.status);}
+ if(res.status===204)return null;const txt=await res.text();return txt?JSON.parse(txt):null;
+}
+async function refreshSession(){if(!session?.refresh_token)throw Error('Oturum sona erdi.');const s=await api('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:session.refresh_token},auth:false});saveSession(s);}
+function saveSession(s){session=s;sessionStorage.setItem('tpm_v8_session',JSON.stringify(s));}
+async function rowGet(table,query=''){return api('/rest/v1/'+table+'?select=*'+query);}
+async function rowPost(table,data){return api('/rest/v1/'+table,{method:'POST',body:data,extraHeaders:{Prefer:'return=representation'}});}
+async function rowPatch(table,id,data){return api('/rest/v1/'+table+'?id=eq.'+encodeURIComponent(id),{method:'PATCH',body:data,extraHeaders:{Prefer:'return=representation'}});}
+async function authenticate(s){saveSession(s);let u=await api('/auth/v1/user');
+const p=await api('/rest/v1/tpm_profiles?select=*&id=eq.'+encodeURIComponent(u.id));
+if(!p?.length||!p[0].active){session=null;sessionStorage.removeItem('tpm_v8_session');throw Error('Hesabınız henüz aktif değil. İlk yönetici e-postasını doğrulamalı; diğer personelleri yönetici etkinleştirmeli.');}
+profile=p[0];$('authCard').classList.add('hidden');$('app').classList.remove('hidden');$('logout').classList.remove('hidden');$('identity').textContent=profile.full_name+' · '+profile.role;
+$('welcome').textContent='Giriş başarılı: '+profile.full_name+' ('+profile.department+')';await loadData();setTab('dashboard');}
+$('loginForm').addEventListener('submit',async e=>{e.preventDefault();const btn=e.submitter;btn.disabled=true;try{message('');const s=await api('/auth/v1/token?grant_type=password',{auth:false,method:'POST',body:{email:$('email').value.trim().toLowerCase(),password:$('password').value}});await authenticate(s);}catch(err){message(err.message,true);}finally{btn.disabled=false;}});
+$('signup').onclick=async()=>{let email=$('email').value.trim().toLowerCase(),password=$('password').value;if(!email||password.length<8){message('E-posta ve en az 8 karakterli şifre girin.',true);return;}const full_name=prompt('Ad Soyad (personel adı):');if(!full_name?.trim())return;
+try{const s=await api('/auth/v1/signup',{auth:false,method:'POST',body:{email,password,data:{full_name:full_name.trim()}}});if(s?.access_token){await authenticate(s);}else message('Hesap kaydı alındı. E-posta doğrulama bağlantısını açıp giriş yapın. Diğer kullanıcıların hesabını yönetici etkinleştirmelidir.');}catch(err){message(err.message,true);}};
+$('logout').onclick=()=>{session=null;profile=null;sessionStorage.removeItem('tpm_v8_session');$('app').classList.add('hidden');$('authCard').classList.remove('hidden');$('logout').classList.add('hidden');$('identity').textContent='';message('Oturum kapatıldı.');};
+function nav(){const tabs=[['dashboard','Özet'],['faults','Arızalar'],['requests','İş / İSG / Kalite'],['gantt','Personel Gantt'],['files','Fotoğraflar']];if(admin())tabs.push(['users','Personel Yönetimi']);$('nav').innerHTML=tabs.map(([id,name])=>'<button type="button" data-tab="'+id+'" class="'+(activeTab===id?'on':'')+'">'+name+'</button>').join('');$('nav').querySelectorAll('button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));}
+function setTab(tab){activeTab=tab;document.querySelectorAll('.module').forEach(el=>el.classList.toggle('hidden',el.id!=='view-'+tab));nav();if(tab==='files')loadFiles();}
+async function loadData(){const [f,r,t,u]=await Promise.all([rowGet('tpm_faults','&order=occurred_at.desc&limit=300'),rowGet('tpm_requests','&order=created_at.desc&limit=300'),rowGet('tpm_time_entries','&order=started_at.desc&limit=1000'),rowGet('tpm_profiles','&order=full_name.asc')]);allFaults=f||[];allRequests=r||[];allTime=t||[];allUsers=u||[];render();}
+function render(){const open=allFaults.filter(f=>f.status!=='Kapalı');$('stats').innerHTML=[['Açık Arıza',open.length],['Müdahalede',open.filter(x=>x.status==='Müdahalede').length],['Kapalı Arıza',allFaults.filter(x=>x.status==='Kapalı').length],['Açık Bildirim',allRequests.filter(x=>x.status!=='Kapalı').length]].map(([l,v])=>'<div class="stat"><span>'+E(l)+'</span><b>'+v+'</b></div>').join('');
+$('dashboardFaults').innerHTML=recordsFault(open.slice(0,8));$('dashboardRequests').innerHTML=recordsRequest(allRequests.slice(0,8));
+const filtered=allFaults.filter(f=>$('faultFilter').value==='all'||f.status===$('faultFilter').value);$('faultList').innerHTML=recordsFault(filtered);$('requestList').innerHTML=recordsRequest(allRequests);
+document.querySelectorAll('[data-fault]').forEach(b=>b.onclick=()=>faultAction(b.dataset.fault,b.dataset.action));
+document.querySelectorAll('[data-request]').forEach(b=>b.onclick=()=>requestAction(b.dataset.request));renderGantt();renderUsers();}
+function faultMinutes(f){const intervals=allTime.filter(t=>t.fault_id===f.id&&t.stopped_at);return intervals.reduce((n,t)=>n+Math.max(0, (new Date(t.stopped_at)-new Date(t.started_at))/60000),0);}
+function recordsFault(items){return items.length?items.map(f=>{const mins=faultMinutes(f);const openEntry=allTime.find(t=>t.fault_id===f.id&&!t.stopped_at&&t.person_id===profile.id);const can=maintenance();
+return '<article class="record"><div class="record-top"><h3>'+E(f.machine_code||'Makine')+' · '+E(f.machine_name)+'</h3><span class="pill '+(f.status==='Kapalı'?'closed':'open')+'">'+E(f.status)+'</span></div><p>'+E(f.fault_type)+' · '+E(f.description)+'</p><div class="meta">'+E(f.operator_name)+' · Başlangıç: '+E(formatDate(f.occurred_at))+' · Fiilî müdahale: '+(mins?Math.round(mins)+' dk':'Süre bilinmiyor')+'</div><div class="actions">'+(can&&f.status!=='Kapalı'?(openEntry?'<button data-fault="'+E(f.id)+'" data-action="stop">STOP</button>':'<button data-fault="'+E(f.id)+'" data-action="start">START</button>')+(manager()?'<button class="secondary" data-fault="'+E(f.id)+'" data-action="close">Kapat</button>':''):'')+'</div></article>';}).join(''):'<p class="muted">Kayıt yok.</p>';}
+function recordsRequest(items){return items.length?items.map(r=>'<article class="record"><div class="record-top"><h3>'+E(r.category)+' · '+E(r.title)+'</h3><span class="pill '+(r.status==='Kapalı'?'closed':'open')+'">'+E(r.status)+'</span></div><p>'+E(r.description)+'</p><div class="meta">'+E(r.department)+' · '+E(formatDate(r.created_at))+'</div>'+(manager()&&r.status!=='Kapalı'?'<button data-request="'+E(r.id)+'">Kapat</button>':'')+'</article>').join(''):'<p class="muted">Kayıt yok.</p>';}
+$('faultFilter').onchange=render;
+$('faultForm').onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;try{const x=Object.fromEntries(new FormData(e.target));x.created_by=profile.id;x.status='Açık';await rowPost('tpm_faults',x);e.target.reset();await loadData();message('Arıza kaydedildi.');}catch(err){message(err.message,true);}finally{b.disabled=false;}};
+$('requestForm').onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;try{const x=Object.fromEntries(new FormData(e.target));x.created_by=profile.id;x.status='Açık';await rowPost('tpm_requests',x);e.target.reset();await loadData();message('Bildirim kaydedildi.');}catch(err){message(err.message,true);}finally{b.disabled=false;}};
+async function faultAction(id,action){const f=allFaults.find(x=>x.id===id);if(!f)return;try{
+if(action==='start'){await rowPost('tpm_time_entries',{fault_id:id,person_id:profile.id});if(f.status==='Açık')await rowPatch('tpm_faults',id,{status:'Müdahalede'});}
+if(action==='stop'){const entry=allTime.find(x=>x.fault_id===id&&!x.stopped_at&&x.person_id===profile.id);if(!entry)throw Error('Açık START kaydı bulunamadı.');await rowPatch('tpm_time_entries',entry.id,{stopped_at:new Date().toISOString()});}
+if(action==='close'){if(!confirm('Arızayı kapatmak istiyor musunuz?'))return;if(allTime.some(x=>x.fault_id===id&&!x.stopped_at))throw Error('Önce açık START kayıtlarını STOP ile sonlandırın.');const note=prompt('Kapanış açıklaması:');if(note===null)return;await rowPatch('tpm_faults',id,{status:'Kapalı',closed_at:new Date().toISOString(),closing_note:note});}
+await loadData();message('İşlem kaydedildi.');
+}catch(err){message(err.message,true);}}
+async function requestAction(id){if(!confirm('Bildirimi kapatmak istiyor musunuz?'))return;try{await rowPatch('tpm_requests',id,{status:'Kapalı',closed_at:new Date().toISOString()});await loadData();message('Bildirim kapatıldı.');}catch(err){message(err.message,true);}}
+function renderGantt(){const people=allUsers.filter(p=>p.active&&(p.role==='Bakımcı'||/bakım|bakim|mekanik|elektrik/i.test(p.department)||manager()&&p.role==='Bakım Yönetici')).filter(p=>!['Yönetici','Üst Yönetim'].includes(p.role));
+const prev=$('personFilter').value;$('personFilter').innerHTML=people.map(p=>'<option value="'+E(p.id)+'">'+E(p.full_name)+'</option>').join('')+(people.length?'<option value="all">Tüm bakım personeli</option>':'');$('personFilter').value=people.some(p=>p.id===prev)||prev==='all'?prev:(people[0]?.id||'');
+const ids=$('personFilter').value==='all'?people.map(p=>p.id):[$('personFilter').value];const rows=allTime.filter(t=>ids.includes(t.person_id)).sort((a,b)=>b.started_at.localeCompare(a.started_at));
+$('ganttList').innerHTML=rows.length?rows.map(t=>{let p=allUsers.find(x=>x.id===t.person_id);let f=allFaults.find(x=>x.id===t.fault_id);let sec=t.stopped_at?Math.max(0,(new Date(t.stopped_at)-new Date(t.started_at))/60000):null;
+return '<div class="record"><b>'+E(p?.full_name||'Personel')+'</b> · '+E(f?.machine_name||'Arıza')+'<p class="meta">START: '+E(formatDate(t.started_at))+' / STOP: '+E(formatDate(t.stopped_at))+'</p><span class="pill">'+(sec===null?'Süre bilinmiyor':Math.round(sec)+' dk')+'</span></div>';}).join(''):'<p class="muted">Seçili personele ait START/STOP kaydı bulunamadı.</p>';
+}
+$('personFilter').onchange=renderGantt;
+function renderUsers(){if(!admin())return;$('userList').innerHTML=allUsers.map(u=>'<article class="record"><h3>'+E(u.full_name)+' <span class="pill">'+E(u.active?'Aktif':'Onay bekliyor')+'</span></h3><div class="meta">'+E(u.email)+'</div><div class="fields"><label>Ad soyad<input data-user-name="'+E(u.id)+'" value="'+E(u.full_name)+'"></label><label>Bölüm<input data-user-dept="'+E(u.id)+'" value="'+E(u.department)+'"></label><label>Rol<select data-user-role="'+E(u.id)+'">'+['Kullanıcı','Bakımcı','Operatör','Kalite','İSG Uzmanı','Bakım Yönetici','Üst Yönetim','Yönetici'].map(r=>'<option '+(u.role===r?'selected':'')+'>'+E(r)+'</option>').join('')+'</select></label><label>Aktif<select data-user-active="'+E(u.id)+'"><option value="true" '+(u.active?'selected':'')+'>Evet</option><option value="false" '+(!u.active?'selected':'')+'>Hayır</option></select></label></div><button data-save-user="'+E(u.id)+'">Kaydet</button></article>').join('');document.querySelectorAll('[data-save-user]').forEach(b=>b.onclick=()=>saveUser(b.dataset.saveUser));}
+async function saveUser(id){let u=allUsers.find(x=>x.id===id);if(!u)return;let v={full_name:document.querySelector('[data-user-name="'+id+'"]').value.trim(),department:document.querySelector('[data-user-dept="'+id+'"]').value.trim(),role:document.querySelector('[data-user-role="'+id+'"]').value,active:document.querySelector('[data-user-active="'+id+'"]').value==='true'};if(!v.full_name){message('Personel adı boş olamaz.',true);return;}if(id===profile.id&&(!v.active||v.role!=='Yönetici')){message('Kendi yönetici erişiminizi bu ekrandan kaldıramazsınız.',true);return;}
+try{await rowPatch('tpm_profiles',id,v);await loadData();message('Personel güncellendi.');}catch(err){message(err.message,true);}}
+async function loadFiles(){if(!session)return;const url='/storage/v1/object/list/tpm-v8-files';try{const rows=await api(url,{method:'POST',body:{prefix:profile.id+'/','limit':100,'offset':0}});$('fileList').innerHTML=(rows||[]).length?rows.map(f=>'<div class="record">'+E(f.name)+' · '+E(formatDate(f.created_at))+' <button type="button" data-file="'+E(f.name)+'">Aç</button></div>').join(''):'<p class="muted">Yüklenen kişisel belge yok.</p>';document.querySelectorAll('[data-file]').forEach(b=>b.onclick=()=>openFile(profile.id+'/'+b.dataset.file));}catch(err){$('fileList').textContent='Dosyalar alınamadı: '+err.message;}}
+async function openFile(path){try{const x=await api('/storage/v1/object/sign/tpm-v8-files/'+encodeURIComponent(path).replace(/%2F/g,'/'),{method:'POST',body:{expiresIn:60}});if(x?.signedURL)window.open(BASE+'/storage/v1'+x.signedURL,'_blank','noopener,noreferrer');else throw Error('Özel dosya bağlantısı üretilemedi.');}catch(err){message(err.message,true);}}
+$('uploadForm').onsubmit=async e=>{e.preventDefault();const file=$('uploadFile').files[0];if(!file)return;if(file.size>15*1024*1024){message('Dosya 15 MB sınırını aşıyor.',true);return;}const allowed=['image/jpeg','image/png','image/webp','application/pdf'];if(!allowed.includes(file.type)){message('Desteklenmeyen dosya türü.',true);return;}try{const path=profile.id+'/'+Date.now()+'-'+file.name.replace(/[^a-z0-9._-]/gi,'_');const res=await fetch(BASE+'/storage/v1/object/tpm-v8-files/'+encodeURIComponent(path).replace(/%2F/g,'/'),{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+session.access_token,'Content-Type':file.type,'x-upsert':'false'},body:file});if(!res.ok)throw Error((await res.text()).slice(0,200));$('uploadForm').reset();await loadFiles();message('Dosya depoya kaydedildi.');}catch(err){message(err.message,true);}};
+(async()=>{try{const old=JSON.parse(sessionStorage.getItem('tpm_v8_session')||'null');if(old?.access_token){session=old;await authenticate(old);}}catch(err){session=null;sessionStorage.removeItem('tpm_v8_session');$('authCard').classList.remove('hidden');$('app').classList.add('hidden');message('Yeniden giriş gerekli: '+err.message,true);}})();
+</script></body></html>
